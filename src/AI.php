@@ -13,7 +13,11 @@ class AI
     public function __construct()
     {
         $this->apiUrl = AI_API_URL;
+        // Strip provider prefix (e.g. "nvidia/") for the API, but keep the full name for display
         $this->model = AI_MODEL;
+        if (strpos($this->model, '/') !== false) {
+            $this->model = substr($this->model, strrpos($this->model, '/') + 1);
+        }
         // Decrypt key for usage
         $this->apiKey = \App\Encryption::decrypt(AI_API_KEY);
     }
