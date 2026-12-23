@@ -13,13 +13,15 @@ class AI
     public function __construct()
     {
         $this->apiUrl = AI_API_URL;
-        // Strip provider prefix (e.g. "nvidia/") for the API, but keep the full name for display
+        // Keep the full model name as-is (e.g. nvidia/nemotron-3.5-lightning-30b-a3b)
+        // NVIDIA API expects the complete model identifier
         $this->model = AI_MODEL;
-        if (strpos($this->model, '/') !== false) {
-            $this->model = substr($this->model, strrpos($this->model, '/') + 1);
+        // Use NVIDIA API key directly if it starts with nvapi-; otherwise decrypt
+        if (str_starts_with(AI_API_KEY, 'nvapi-')) {
+            $this->apiKey = AI_API_KEY;
+        } else {
+            $this->apiKey = \App\Encryption::decrypt(AI_API_KEY);
         }
-        // Decrypt key for usage
-        $this->apiKey = \App\Encryption::decrypt(AI_API_KEY);
     }
 
     public function analyzeError(string $errorMessage): string|bool
@@ -75,7 +77,12 @@ class AI
         }
 
         $result = json_decode($response, true);
-        return $result['choices'][0]['message']['content'] ?? "Could not parse AI response.";
+        $content = $result['choices'][0]['message']['content'] ?? null;
+        if ($content === null) {
+            // NVIDIA API may put the text in reasoning_content
+            $content = $result['choices'][0]['message']['reasoning_content'] ?? null;
+        }
+        return $content ?? "Could not parse AI response.";
     }
 
     private function redact(string $text, string $level = 'standard'): string
